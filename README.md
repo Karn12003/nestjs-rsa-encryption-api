@@ -1,141 +1,271 @@
-![Nest](assets/logo.png)
+# NestJS RSA Encryption API
 
-# NestJS + Sequelize + TypeScript starter
+A NestJS REST API for encrypting and decrypting payloads using hybrid encryption (RSA + AES).
 
-A starter kit demonstrating a modern NestJS REST API: JWT authentication, users and posts
-CRUD, schema migrations, Swagger docs, and a test setup with unit tests and self-contained
-e2e tests (Testcontainers — no local test database needed).
+## Tech Stack
 
-## Tech stack
+- NestJS 11.x
+- Node.js 24+
+- TypeScript 6.x
+- RSA-OAEP with SHA-256
+- AES-256-GCM
+- Node.js built-in `crypto` module
+- Swagger (`@nestjs/swagger`)
+- Jest for unit testing
+- ESLint + Prettier
 
--   [NestJS](https://nestjs.com/) 11.x on [Node.js](https://nodejs.org/) 24 (LTS)
--   [TypeScript](https://www.typescriptlang.org/) 6.0 (strict)
--   [Sequelize](https://sequelize.org/) 6.x + [sequelize-typescript](https://github.com/RobinBuschmann/sequelize-typescript) via [@nestjs/sequelize](https://docs.nestjs.com/techniques/database#sequelize-integration)
--   [PostgreSQL](https://www.postgresql.org/) 18 with the [node-postgres](https://node-postgres.com/) driver
--   JWT authentication with [@nestjs/jwt](https://github.com/nestjs/jwt) + [bcrypt](https://github.com/kelektiv/node.bcrypt.js) password hashing
--   [Swagger](https://swagger.io/) API docs via [@nestjs/swagger](https://github.com/nestjs/swagger)
--   [Jest](https://jestjs.io/) 30.x + [Testcontainers](https://testcontainers.com/) for testing
--   [ESLint](https://eslint.org/) 10.x + [Prettier](https://prettier.io/) for code quality
+## Features
+
+- Encrypt payloads (0–2000 characters).
+- Decrypt encrypted payloads.
+- Hybrid encryption for handling large content securely.
+- RSA public/private key encryption.
+- AES-256-GCM authenticated encryption.
+- Swagger API documentation.
+- Unit tests for encryption, decryption, and controllers.
 
 ## Prerequisites
 
--   [Node.js](https://nodejs.org/) >= 24 and npm >= 11 (`.nvmrc` is included — `nvm use`)
--   [PostgreSQL](https://www.postgresql.org/) >= 15 (recommended: 18) for local development
--   A Docker-compatible runtime (Docker Desktop, Colima, Podman, ...) — only needed for the e2e tests
+- Node.js >= 24
+- npm >= 11
 
-## Quick start
+## Installation
+
+Clone the repository and install dependencies:
 
 ```bash
-nvm use
 npm install
+```
 
-# create the database and schema (defaults: postgres/postgres@localhost:5432, database "nest")
-npm run db:create
-npm run db:migrate
+## RSA Key Configuration
 
-# optional: seed sample users
-npm run db:seed-dev
+The application requires an RSA public key and private key.
 
-# run in watch mode
+1. Generate an RSA key pair using an RSA key generator, for example:
+
+   https://cryptotools.net/rsagen
+
+2. Create a `keys` directory in the project root:
+
+```text
+keys/
+├── public.pem
+└── private.pem
+```
+
+3. Copy the generated public key into `keys/public.pem`.
+4. Copy the generated private key into `keys/private.pem`.
+
+**Security note:**
+- Keep the private key confidential.
+- Never commit `keys/private.pem` to Git.
+- Use secure key management and environment-specific secrets in production.
+
+Make sure `.gitignore` contains:
+
+```gitignore
+keys/private.pem
+.env
+dist/
+coverage/
+```
+
+## Running the Application
+
+Start the development server:
+
+```bash
 npm run start:dev
 ```
 
-The API is now available at http://localhost:3000 and the Swagger UI at
-[http://localhost:3000/documentation](http://localhost:3000/documentation).
+The API is available at:
 
-> **Note:** the application does not create or alter tables at startup — migrations are the
-> single source of truth for the schema. Run `npm run db:migrate` after pulling changes that
-> add migrations.
+```text
+http://localhost:3000
+```
 
-## Configuration
+Swagger documentation:
 
-All settings are environment variables with development defaults:
+```text
+http://localhost:3000/api-docs
+```
 
-| Variable            | Default (development) | Description                              |
-| ------------------- | --------------------- | ---------------------------------------- |
-| `NODE_ENV`          | `development`         | `production` enables the production config |
-| `DATABASE_HOST`     | `localhost`           | PostgreSQL host                          |
-| `DATABASE_PORT`     | `5432`                | PostgreSQL port                          |
-| `DATABASE_USER`     | `postgres`            | PostgreSQL user                          |
-| `DATABASE_PASSWORD` | `postgres`            | PostgreSQL password                      |
-| `DATABASE_DATABASE` | `nest`                | Database name                            |
-| `JWT_PRIVATE_KEY`   | `jwtPrivateKey`       | Secret used to sign and verify JWTs — **set a real secret in production** |
-| `JWT_EXPIRES_IN`    | `1d`                  | Token lifetime (e.g. `15m`, `12h`, `7d`) |
+## API Documentation
 
-In production (`NODE_ENV=production`) there are no defaults — the `DATABASE_*` and `JWT_*`
-variables must be provided explicitly.
+### 1. Encrypt Payload
 
-## API overview
+**Endpoint**
 
-| Method   | Endpoint          | Auth   | Description                          |
-| -------- | ----------------- | ------ | ------------------------------------ |
-| `POST`   | `/users/register` | —      | Register a new user, returns a JWT   |
-| `POST`   | `/users/login`    | —      | Log in, returns a JWT                |
-| `GET`    | `/users`          | Bearer | List all users                       |
-| `GET`    | `/users/me`       | Bearer | Get the authenticated user           |
-| `PUT`    | `/users/me`       | Bearer | Update the authenticated user        |
-| `DELETE` | `/users/me`       | Bearer | Delete the authenticated user        |
-| `GET`    | `/posts`          | —      | List all posts                       |
-| `GET`    | `/posts/:id`      | —      | Get a single post                    |
-| `POST`   | `/posts`          | Bearer | Create a post                        |
-| `PUT`    | `/posts/:id`      | Bearer | Update your own post                 |
-| `DELETE` | `/posts/:id`      | Bearer | Delete your own post                 |
+```http
+POST /get-encrypt-data
+```
 
-Register or log in to receive a token, then send it as `Authorization: Bearer <token>`
-(in Swagger UI: the **Authorize** button).
+**Request Body**
+
+```json
+{
+  "payload": "Hello RSA"
+}
+```
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| payload | string | Yes | Text to encrypt (0–2000 characters) |
+
+**Successful Response**
+
+```json
+{
+  "successful": true,
+  "error_code": "",
+  "data": {
+    "data1": "encrypted-aes-key",
+    "data2": "encrypted-payload"
+  }
+}
+```
+
+### 2. Decrypt Payload
+
+**Endpoint**
+
+```http
+POST /get-decrypt-data
+```
+
+**Request Body**
+
+```json
+{
+  "data1": "encrypted-aes-key",
+  "data2": "encrypted-payload"
+}
+```
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| data1 | string | Yes | RSA-encrypted AES key |
+| data2 | string | Yes | Base64-encoded encrypted payload |
+
+**Successful Response**
+
+```json
+{
+  "successful": true,
+  "error_code": "",
+  "data": {
+    "payload": "Hello RSA"
+  }
+}
+```
+
+**Error Response**
+
+```json
+{
+  "successful": false,
+  "error_code": "DECRYPT_ERROR",
+  "data": null
+}
+```
+
+## Encryption Design
+
+This project uses hybrid encryption to securely encrypt large payloads.
+
+### Encryption Process
+
+1. Generate a random 256-bit AES key.
+2. Generate a random 12-byte Initialization Vector (IV).
+3. Encrypt the payload using AES-256-GCM.
+4. Encrypt the AES key using the RSA public key with OAEP padding and SHA-256.
+5. Encode the encrypted values using Base64.
+
+### Data Structure
+
+| Response Field | Description |
+|---|---|
+| data1 | RSA-encrypted AES key |
+| data2 | Base64-encoded IV + authentication tag + ciphertext |
+
+### Decryption Process
+
+1. Decode `data1` and `data2` from Base64.
+2. Decrypt the AES key using the RSA private key.
+3. Extract the IV, authentication tag, and ciphertext from `data2`.
+4. Decrypt the payload using AES-256-GCM.
+5. Return the original payload.
+
+### Why Hybrid Encryption?
+
+RSA is suitable for encrypting small amounts of data, such as AES keys, but is not suitable for directly encrypting large payloads.
+
+AES-256-GCM provides efficient encryption and data integrity verification, while RSA-OAEP securely protects the AES key.
+
+This combination provides both security and performance.
 
 ## Testing
 
+Run all unit tests:
+
 ```bash
-# unit tests
-npm run test
+npm test -- --runInBand
+```
 
-# e2e tests (requires a running Docker daemon)
-npm run test:e2e
+Run tests with coverage:
 
-# coverage
+```bash
 npm run test:cov
 ```
 
-The e2e suite is fully self-contained: [Testcontainers](https://testcontainers.com/) starts a
-throwaway PostgreSQL 18 container, runs the migrations against it, and removes it afterwards.
-No test database setup is required, and it works out of the box on GitHub Actions ubuntu
-runners.
+Run a specific test:
 
-## All scripts
+```bash
+npx jest crypto/crypto.service.spec.ts --runInBand
+```
 
-| Script                              | Description                                        |
-| ----------------------------------- | -------------------------------------------------- |
-| `npm run start` / `start:dev` / `start:debug` | Run the app (once / watch mode / debugger attached) |
-| `npm run build` + `npm run start:prod` | Compile to `dist/` and run the compiled app     |
-| `npm run test` / `test:watch` / `test:cov` / `test:debug` | Unit tests                   |
-| `npm run test:e2e`                  | End-to-end tests (Testcontainers)                  |
-| `npm run lint` / `lint:fix`         | Lint (and auto-fix)                                |
-| `npm run format`                    | Format with Prettier                               |
-| `npm run db:create` / `db:drop`     | Create / drop the database                         |
-| `npm run db:migrate`                | Apply pending migrations                           |
-| `npm run db:seed-dev`               | Seed development sample data                       |
-| `npm run db:reset`                  | Drop, recreate, migrate, and seed                  |
+## Code Quality
 
-## Running in production
+Build the application:
 
 ```bash
 npm run build
-
-NODE_ENV=production \
-DATABASE_HOST=db.host.com \
-DATABASE_PORT=5432 \
-DATABASE_USER=user \
-DATABASE_PASSWORD=pass \
-DATABASE_DATABASE=database \
-JWT_PRIVATE_KEY=<strong-secret> \
-JWT_EXPIRES_IN=1d \
-npm run start:prod
 ```
 
-Remember to run the migrations against the production database as part of your deploy
-(`npm run db:migrate` with the same `DATABASE_*` environment variables).
+Run ESLint:
+
+```bash
+npm run lint
+```
+
+Format source code:
+
+```bash
+npm run format
+```
+
+## Available Scripts
+
+| Command | Description |
+|---|---|
+| `npm run start` | Start the application |
+| `npm run start:dev` | Start in watch mode |
+| `npm run start:debug` | Start with debugger |
+| `npm run build` | Compile the application |
+| `npm run start:prod` | Run the compiled application |
+| `npm test` | Run unit tests |
+| `npm run test:cov` | Run tests with coverage |
+| `npm run lint` | Run ESLint |
+| `npm run format` | Format source code |
+
+## Security Considerations
+
+- Never expose or commit the RSA private key.
+- Use a secure key management solution in production.
+- Use HTTPS to protect data in transit.
+- Validate incoming request payloads.
+- Do not log sensitive plaintext or private key material.
 
 ## License
 
-[MIT](package.json)
+MIT

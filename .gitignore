@@ -9,3 +9,7 @@
 
 # System Files
 .DS_Store
+
+keys/private.pem
+
+.env
